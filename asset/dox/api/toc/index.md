@@ -3,7 +3,7 @@
 
 ## 1. Introduction & Purpose
 
-`mulle-allocator` is a C memory utility library that provides allocator indirection (`struct mulle_allocator`), fail-fast allocation wrappers, overflow-checked array reallocation (`*_reallocarray*`), checked size-arithmetic helpers, and scoped stack/heap-fallback temporary buffers (`mulle_alloca_do` family). It solves problems such as hard-wired `malloc` usage in reusable code, repetitive allocation error checks, wrapped-around `n * size` allocations, and unsafe raw `alloca` usage.
+`mulle-allocator` is a C memory utility library that provides allocator indirection (`struct mulle_allocator`), fail-fast allocation wrappers, non-aborting `try_*` allocation variants, overflow-checked array reallocation (`*_reallocarray*`), checked size-arithmetic helpers, and scoped stack/heap-fallback temporary buffers (`mulle_alloca_do` family). It solves problems such as hard-wired `malloc` usage in reusable code, repetitive allocation error checks, wrapped-around `n * size` allocations, and unsafe raw `alloca` usage.
 
 At project level, this is a foundational low-level component in the mulle-c ecosystem. It depends directly on `mulle-c11` for portability/compiler macros and exposes a compact public API in headers (`mulle-allocator.h`, `mulle-alloca.h`, `mulle-alloca-c23.h`, `mulle-memset.h`).
 
@@ -11,6 +11,7 @@ At project level, this is a foundational low-level component in the mulle-c ecos
 
 - **Allocator indirection:** `struct mulle_allocator` carries function pointers (`calloc`, `reallocarray`, `free`, `fail`, `abafree`) plus opaque `aba` context.
 - **Fail-fast by default:** allocation wrappers call `fail` callback on failure (default implementation aborts); callers usually do not NULL-check successful paths.
+- **Optional non-aborting variants:** the `try_*` wrappers (`mulle_allocator_try_malloc`, `mulle_try_reallocarray`, ...) call the installed vector once and return its result, including `NULL`, without invoking `fail`. The aborting wrappers and default vectors are unchanged.
 - **Explicit strict realloc variant:** `*_realloc_strict` and `*_reallocarray_strict` provide "free-and-NULL" semantics for `size == 0` (respectively zero `n`/`size`).
 - **Overflow-checked arithmetic:** `mulle_allocator_size_multiply`/`mulle_allocator_size_add` compute sizes for allocation callers; on `size_t` overflow they route through the allocator's `fail` vector (default `mulle_allocation_fail`, which aborts) so wrapped-around sizes never reach the allocator.
 - **Array reallocation API:** `*_reallocarray*` resizes `n * size` element arrays. The default vector performs the checked multiplication; a zero `n`/`size` or `n * size` overflow is a programmer error routed to the `fail` vector. The strict variant frees the block and returns `NULL` on zero.
@@ -57,6 +58,11 @@ At project level, this is a foundational low-level component in the mulle-c ecos
 | `mulle_allocator_is_stdlib_allocator` | Checks whether allocator is stdlib-backed (implementation test by function pointer); takes `const struct mulle_allocator *p`. |
 | `_mulle_allocator_realloc_strict` | Core strict realloc helper (`size==0` frees and returns `NULL`). |
 | `_mulle_allocator_reallocarray` | Inline core array realloc helper; dispatches to the `reallocarray` vector and routes a NULL result to the `fail` callback. The vector validates `n`/`size`. |
+| `_mulle_allocator_try_reallocarray` | Inline non-aborting array realloc helper; dispatches to the `reallocarray` vector and returns its result, including `NULL`, without invoking `fail`. |
+| `_mulle_allocator_try_allocarray` | Inline non-aborting `n * size` allocation helper. |
+| `_mulle_allocator_try_malloc` | Inline non-aborting byte allocation helper. |
+| `_mulle_allocator_try_calloc` | Inline non-aborting zeroing allocation helper; dispatches to the `calloc` vector. |
+| `_mulle_allocator_try_realloc` | Inline non-aborting realloc helper. |
 | `_mulle_allocator_reallocarray_strict` | Core strict array realloc helper; if `n * size == 0` frees the block and returns `NULL`. |
 | `_mulle_allocator_invalidate` | Overwrites allocator callbacks with abort handlers (test/debug helper). |
 | `_mulle_allocator_strdup` | Allocator-based string duplication primitive (takes `const char *s`). |
@@ -80,11 +86,16 @@ Both helpers are intended for consumers of the library when computing allocation
 | Symbol | Short description |
 |---|---|
 | `mulle_allocator_malloc` | Allocate bytes; fail callback on allocation failure. |
+| `mulle_allocator_try_malloc` | Allocate bytes; returns `NULL` instead of invoking `fail`. |
 | `mulle_allocator_allocarray` | Allocate an `n * size` array with checked multiply; fail callback on failure. |
+| `mulle_allocator_try_allocarray` | Allocate an `n * size` array; returns `NULL` instead of invoking `fail`. |
 | `mulle_allocator_calloc` | Allocate zeroed `n * size`; dispatches to the `calloc` vector and routes a NULL result to the fail callback. The vector validates `n`/`size`. |
+| `mulle_allocator_try_calloc` | Allocate zeroed `n * size`; returns `NULL` instead of invoking `fail`. |
 | `mulle_allocator_realloc` | Resize/allocate; fail callback on failure. |
+| `mulle_allocator_try_realloc` | Resize/allocate; returns `NULL` instead of invoking `fail`. |
 | `mulle_allocator_realloc_strict` | Strict realloc semantics (`size==0` frees and returns `NULL`). |
 | `mulle_allocator_reallocarray` | Array realloc (`n` elements of `size` bytes); dispatches to the `reallocarray` vector and routes a NULL result to the fail callback. The vector validates `n`/`size`. |
+| `mulle_allocator_try_reallocarray` | Array realloc; returns `NULL` instead of invoking `fail`. |
 | `mulle_allocator_reallocarray_strict` | Array realloc; if `n * size == 0` frees the block and returns `NULL`. |
 | `mulle_allocator_free` | Free block if non-NULL. |
 | `mulle_allocator_abafree` | ABA-aware free dispatch; returns zero if `block` is `NULL`, otherwise the ABA reclaimer's status (zero on success). Not a "was the block freed" flag: reclamation may happen asynchronously or later. |
@@ -95,11 +106,16 @@ Both helpers are intended for consumers of the library when computing allocation
 | Symbol | Short description |
 |---|---|
 | `mulle_malloc` | Default allocator malloc wrapper. |
+| `mulle_try_malloc` | Default allocator malloc wrapper; returns `NULL` instead of invoking `fail`. |
 | `mulle_allocarray` | Default allocator array allocation wrapper. |
+| `mulle_try_allocarray` | Default allocator array allocation wrapper; returns `NULL` instead of invoking `fail`. |
 | `mulle_calloc` | Default allocator calloc wrapper. |
+| `mulle_try_calloc` | Default allocator calloc wrapper; returns `NULL` instead of invoking `fail`. |
 | `mulle_realloc` | Default allocator realloc wrapper. |
+| `mulle_try_realloc` | Default allocator realloc wrapper; returns `NULL` instead of invoking `fail`. |
 | `mulle_realloc_strict` | Default allocator strict realloc wrapper. |
 | `mulle_reallocarray` | Default allocator array realloc wrapper. |
+| `mulle_try_reallocarray` | Default allocator array realloc wrapper; returns `NULL` instead of invoking `fail`. |
 | `mulle_reallocarray_strict` | Default allocator strict array realloc wrapper. |
 | `mulle_free` | Default allocator free wrapper. |
 | `mulle_abafree` | Default allocator ABA-free wrapper. |
@@ -173,6 +189,7 @@ Contains the macros that rely on `__typeof__`/`typeof` (a GNU extension that bec
 4. Use `mulle_allocator_realloc_strict` when you need explicit `size==0` free-to-`NULL` semantics; use `mulle_allocator_reallocarray(_strict)` for element-array resizing with overflow-checked `n * size`.
 5. Compute allocation sizes with `mulle_allocator_size_multiply`/`mulle_allocator_size_add` when caller-supplied counts could overflow; they route to the `fail` vector (terminal) on overflow instead of wrapping.
 6. Use `mulle_allocator_set_fail` and `mulle_allocator_set_aba` in tests/specialized runtimes to install custom behavior.
+7. For optional allocations (large scratch buffers, caches, best-effort work) use the matching `try_*` wrapper and handle `NULL`; keep the aborting wrapper for allocations the program cannot continue without.
 
 ### Common pitfalls
 1. Do not describe `mulle_allocator_realloc_strict` as "returns NULL on allocation failure"; failure still routes to fail callback. `NULL` is the defined result for `size==0` (after free).
@@ -181,6 +198,8 @@ Contains the macros that rely on `__typeof__`/`typeof` (a GNU extension that bec
 4. Do not assume `mulle_allocator_stdlib_nofree` frees memory; it intentionally does not.
 5. Do not call `mulle_abafree` unless ABA callback/context is configured, or default abort behavior will trigger.
 6. `fail` is terminal: a custom handler must not return (it aborts, exits or longjmps). It is not a retry hook. To survive memory pressure, implement recovery in the `calloc`/`reallocarray` vector, which can free memory and retry before returning. If a handler were to return without aborting, the compiler may have placed a trap after the call.
+7. `try_*` suppresses only the `fail` call for a failed allocation. It does not validate arguments: a zero size/count or `n * size` overflow remains the vector's responsibility, and the default vector still aborts.
+8. Do not use `try_*` to free a block. Use the `*_strict` variants for free-and-`NULL` semantics when `size` or `n * size` is zero.
 
 ### Idiomatic usage
 - Keep allocator pointer in long-lived structs if caller-chosen memory domains must be preserved for destroy/deinit.
@@ -278,6 +297,28 @@ static void   prepare_guarded_region( uint8_t *buf, size_t len)
    mulle_memset_uint32( buf, 0xDEADBEEF, len);
 }
 ```
+
+### Example 5: Optional allocation with `try_*`
+
+```c
+#include <mulle-allocator/mulle-allocator.h>
+
+static size_t   try_build_cache( struct cache *cache, size_t want)
+{
+   void   *p;
+
+   p = mulle_try_malloc( want);
+   if( ! p)
+      return( 0);        /* skip the optional cache, continue without it */
+
+   cache->storage = p;
+   cache->size    = want;
+   return( want);
+}
+```
+
+The aborting `mulle_malloc` is still the right choice for memory the program
+needs to make progress; `try_*` is for work that can be skipped.
 
 ## 7. Dependencies
 

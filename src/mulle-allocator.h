@@ -61,7 +61,7 @@
 #endif
 
 
-#define MULLE__ALLOCATOR_VERSION  ((9UL << 20) | (0 << 8) | 0)
+#define MULLE__ALLOCATOR_VERSION  ((9UL << 20) | (1 << 8) | 0)
 
 
 //
@@ -400,6 +400,55 @@ static inline void *
 }
 
 
+//
+// The try_ variants call the installed vector once and return its result,
+// including NULL. They never raise `fail`. Argument validation remains the
+// vector's responsibility, exactly as with the aborting funnel above.
+//
+static inline void   *
+   _mulle_allocator_try_reallocarray( struct mulle_allocator *p,
+                                      void *block,
+                                      size_t n,
+                                      size_t size)
+{
+   return( (*p->reallocarray)( block, n, size, p));
+}
+
+
+static inline void   *
+   _mulle_allocator_try_allocarray( struct mulle_allocator *p,
+                                    size_t n,
+                                    size_t size)
+{
+   return( _mulle_allocator_try_reallocarray( p, NULL, n, size));
+}
+
+
+static inline void   *
+   _mulle_allocator_try_malloc( struct mulle_allocator *p, size_t size)
+{
+   return( _mulle_allocator_try_reallocarray( p, NULL, 1, size));
+}
+
+
+static inline void   *
+   _mulle_allocator_try_calloc( struct mulle_allocator *p,
+                                size_t n,
+                                size_t size)
+{
+   return( (*p->calloc)( n, size, p));
+}
+
+
+static inline void   *
+   _mulle_allocator_try_realloc( struct mulle_allocator *p,
+                                 void *block,
+                                 size_t size)
+{
+   return( _mulle_allocator_try_reallocarray( p, block, 1, size));
+}
+
+
 MULLE__ALLOCATOR_GLOBAL
 void *  _mulle_allocator_reallocarray_strict( struct mulle_allocator *p,
                                               void *block,
@@ -624,6 +673,75 @@ static inline void   *mulle_allocator_reallocarray( struct mulle_allocator *p,
 }
 
 
+/**
+ * Non-aborting allocation functions.
+ *
+ * These behave like their namesakes without the `try_` prefix, but return
+ * `NULL` instead of invoking the allocator's terminal `fail` handler. If `p`
+ * is `NULL`, the default allocator is used.
+ *
+ * Programmer errors (a zero size/count or a `count * size` overflow) remain
+ * the installed vector's responsibility. The default vector may still abort
+ * on them; `try_` only suppresses `fail` for a failed allocation.
+ */
+
+/**
+ * Like `mulle_allocator_malloc`, but returns `NULL` instead of calling `fail`.
+ */
+static inline void   *mulle_allocator_try_malloc( struct mulle_allocator *p,
+                                                  size_t size)
+{
+   return( _mulle_allocator_try_malloc( p ? p : &mulle_allocator_default, size));
+}
+
+
+/**
+ * Like `mulle_allocator_calloc`, but returns `NULL` instead of calling `fail`.
+ */
+static inline void   *mulle_allocator_try_calloc( struct mulle_allocator *p,
+                                                  size_t n,
+                                                  size_t size)
+{
+   return( _mulle_allocator_try_calloc( p ? p : &mulle_allocator_default, n, size));
+}
+
+
+/**
+ * Like `mulle_allocator_allocarray`, but returns `NULL` instead of calling
+ * `fail`.
+ */
+static inline void   *mulle_allocator_try_allocarray( struct mulle_allocator *p,
+                                                      size_t n,
+                                                      size_t size)
+{
+   return( _mulle_allocator_try_allocarray( p ? p : &mulle_allocator_default, n, size));
+}
+
+
+/**
+ * Like `mulle_allocator_realloc`, but returns `NULL` instead of calling `fail`.
+ */
+static inline void   *mulle_allocator_try_realloc( struct mulle_allocator *p,
+                                                   void *block,
+                                                   size_t size)
+{
+   return( _mulle_allocator_try_realloc( p ? p : &mulle_allocator_default, block, size));
+}
+
+
+/**
+ * Like `mulle_allocator_reallocarray`, but returns `NULL` instead of calling
+ * `fail`.
+ */
+static inline void   *mulle_allocator_try_reallocarray( struct mulle_allocator *p,
+                                                        void *block,
+                                                        size_t n,
+                                                        size_t size)
+{
+   return( _mulle_allocator_try_reallocarray( p ? p : &mulle_allocator_default, block, n, size));
+}
+
+
 
 /**
  * Reallocates a block of memory for an array of `n` elements of `size` bytes
@@ -805,6 +923,47 @@ MULLE_C_NONNULL_RETURN
 static inline void   *mulle_allocarray( size_t n, size_t size)
 {
    return( _mulle_allocator_allocarray( &mulle_allocator_default, n, size));
+}
+
+
+/**
+ * Non-aborting allocation functions using the default allocator.
+ *
+ * These behave like their namesakes without the `try_` prefix, but return
+ * `NULL` instead of invoking the default allocator's terminal `fail` handler.
+ *
+ * Programmer errors (a zero size/count or a `count * size` overflow) remain
+ * the installed vector's responsibility. The default vector may still abort
+ * on them; `try_` only suppresses `fail` for a failed allocation.
+ */
+
+static inline void   *mulle_try_malloc( size_t size)
+{
+   return( _mulle_allocator_try_malloc( &mulle_allocator_default, size));
+}
+
+
+static inline void   *mulle_try_calloc( size_t n, size_t size)
+{
+   return( _mulle_allocator_try_calloc( &mulle_allocator_default, n, size));
+}
+
+
+static inline void   *mulle_try_allocarray( size_t n, size_t size)
+{
+   return( _mulle_allocator_try_allocarray( &mulle_allocator_default, n, size));
+}
+
+
+static inline void   *mulle_try_realloc( void *block, size_t size)
+{
+   return( _mulle_allocator_try_realloc( &mulle_allocator_default, block, size));
+}
+
+
+static inline void   *mulle_try_reallocarray( void *block, size_t n, size_t size)
+{
+   return( _mulle_allocator_try_reallocarray( &mulle_allocator_default, block, n, size));
 }
 
 

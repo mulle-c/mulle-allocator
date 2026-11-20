@@ -90,3 +90,36 @@ and a pointer to your allocator as the first parameter (if the pointer is NULL
 > e.g. `mulle_allocator_strdup( NULL, "VfL Bochum 1848");`
 
 
+### non-failing allocation
+
+The `try_` variants have the same signatures as their aborting counterparts,
+but return **NULL** instead of invoking `fail`:
+
+| aborting | non-failing |
+|----------|-------------|
+| `mulle_malloc` | `mulle_try_malloc` |
+| `mulle_calloc` | `mulle_try_calloc` |
+| `mulle_allocarray` | `mulle_try_allocarray` |
+| `mulle_realloc` | `mulle_try_realloc` |
+| `mulle_reallocarray` | `mulle_try_reallocarray` |
+| `mulle_allocator_malloc` | `mulle_allocator_try_malloc` |
+| `mulle_allocator_calloc` | `mulle_allocator_try_calloc` |
+| `mulle_allocator_allocarray` | `mulle_allocator_try_allocarray` |
+| `mulle_allocator_realloc` | `mulle_allocator_try_realloc` |
+| `mulle_allocator_reallocarray` | `mulle_allocator_try_reallocarray` |
+
+> `try_` only suppresses `fail` for a failed allocation. It does not validate
+> arguments: a zero `n`/`size` or an overflowing `n * size` is still the
+> vector's responsibility, and the built-in vectors abort on those programmer
+> errors. Use the `*_strict` variants for free-and-`NULL` semantics on zero.
+
+Use the aborting wrappers for memory the program needs to continue. Use
+`try_*` for optional work that can be skipped:
+
+```c
+   cache = mulle_try_calloc( count, sizeof( struct entry));
+   if( ! cache)
+      return( 0);   /* optional cache unavailable, carry on without it */
+```
+
+

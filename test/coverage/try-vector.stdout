@@ -1,0 +1,8 @@
+reallocarray zero
+reallocarray overflow
+reallocarray n=1 size=8
+reallocarray n=1 size=8
+reallocarray n=3 size=4
+calloc zero
+calloc n=2 size=4
+OK

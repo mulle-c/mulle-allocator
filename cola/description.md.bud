@@ -14,7 +14,9 @@
 
 ... with the built-in allocators, zero-size allocations are a programming error and abort via the fail vector
 
-... with the built-in allocators, failed allocations never return NULL: a vector either succeeds or the terminal fail vector aborts
+... with the built-in allocators, the aborting allocation functions never return NULL: a vector either succeeds or the terminal fail vector aborts
+
+... has `try_*` variants (`mulle_try_malloc`, `mulle_allocator_try_calloc`, ...) that return NULL instead of invoking the terminal fail vector, for optional or best-effort allocations
 
 ... trusts the allocator vectors you install to validate their own arguments
 
