@@ -18,7 +18,9 @@
 
 ... with the built-in allocators, zero-size allocations are a programming error and abort via the fail vector
 
-... with the built-in allocators, failed allocations never return NULL: a vector either succeeds or the terminal fail vector aborts
+... with the built-in allocators, the aborting allocation functions never return NULL: a vector either succeeds or the terminal fail vector aborts
+
+... has `try_*` variants (`mulle_try_malloc`, `mulle_allocator_try_calloc`, ...) that return NULL instead of invoking the terminal fail vector, for optional or best-effort allocations
 
 ... trusts the allocator vectors you install to validate their own arguments
 
@@ -32,7 +34,7 @@
 
 | Release Version                                       | Release Notes  | AI Documentation
 |-------------------------------------------------------|----------------|---------------
-| ![Mulle kybernetiK tag](https://img.shields.io/github/tag/mulle-c/mulle-allocator.svg) ![standard: C11/C23](pix/c11-c23.svg) ![apis: ansi](pix/apis-ansi.svg) ![memory: allocator](pix/memory-allocator.svg) ![threads: threadsafe](pix/thread-threadsafe.svg) [![Build Status](https://github.com/mulle-c/mulle-allocator/workflows/CI/badge.svg)](//github.com/mulle-c/mulle-allocator/actions) | [RELEASENOTES](RELEASENOTES.md) | [DeepWiki for mulle-allocator](https://deepwiki.com/mulle-c/mulle-allocator)
+| ![Mulle kybernetiK tag](https://img.shields.io/github/tag/mulle-c/mulle-allocator.svg) ![standard: C11/C23](pix/c11-c23.svg) ![apis: ansi](pix/apis-ansi.svg) ![memory: allocator](pix/memory-allocator.svg) ![threads: threadsafe](pix/thread-threadsafe.svg) [![Build Status](https://github.com/mulle-c/mulle-allocator/workflows/CI/badge.svg)](//github.com/mulle-c/mulle-allocator/actions) ![Coverage](https://img.shields.io/badge/coverage-98%25%C2%A0-2acf49) | [RELEASENOTES](RELEASENOTES.md) | [DeepWiki for mulle-allocator](https://deepwiki.com/mulle-c/mulle-allocator)
 
 
 ## API
@@ -133,6 +135,35 @@ to
    p = mulle_malloc( size);
    memcpy( p, q, size);
 ```
+
+### Opting out of fail-fast for individual allocations
+
+When an allocation is optional — a cache, a large scratch buffer, a best-effort
+optimization — use the `try_` variants. They have the same signatures as the
+aborting wrappers but return **NULL** instead of invoking the terminal `fail`
+vector:
+
+``` c
+   float  *scratch;
+
+   scratch = mulle_try_malloc( 1024 * 1024);
+   if( ! scratch)
+      return( 0);      // continue without the optional scratch area
+   ...
+   mulle_free( scratch);
+```
+
+The full set is `mulle_try_malloc`, `mulle_try_calloc`,
+`mulle_try_allocarray`, `mulle_try_realloc` and `mulle_try_reallocarray`, with
+`mulle_allocator_try_*` counterparts that take an allocator argument.
+
+`try_` only suppresses `fail` for a failed allocation. It does not validate
+arguments: a zero `n`/`size` or an overflowing `n * size` is still the vector's
+responsibility, and the built-in vectors abort on those programmer errors. Use
+the `*_strict` variants for free-and-`NULL` semantics on zero.
+
+The aborting wrappers remain the default and the right choice for allocations
+the program cannot continue without.
 
 ##  Use `mulle_allocator` to make your code more flexible
 
@@ -374,12 +405,10 @@ header [mulle-alloca.h](src/mulle-alloca.h) for more details, including
 ## Tip
 
 If you need ENOMEM style behaviour for a specific allocation — typically a
-large, optional buffer that you can gracefully skip — do not fight the
-never-NULL contract. Call the stdlib `malloc`/`calloc`/`realloc` directly for
-that allocation and handle a NULL return; keep using `mulle_malloc` and friends
-everywhere else. Mixing the two styles at the few call sites that actually care
-is simpler and safer than giving the whole program recoverable-allocation
-semantics.
+large, optional buffer that you can gracefully skip — use the matching
+`mulle_try_*` (or `mulle_allocator_try_*`) function and handle a NULL return.
+Keep using `mulle_malloc` and friends for allocations the program cannot
+continue without.
 
 
 ### Thread Safety
