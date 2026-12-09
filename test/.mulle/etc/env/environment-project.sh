@@ -52,3 +52,21 @@ export PROJECT_EXTENSIONS="c"
 
 
 
+#
+#
+#
+export TEST_PROJECT_URL="https://github.com/mulle-c/mulle-allocator/archive/latest.tar.gz"
+
+
+#
+#
+#
+export TEST_PROJECT_NODETYPE="tar"
+
+
+#
+#
+#
+export TEST_PROJECT_TAG="latest"
+
+

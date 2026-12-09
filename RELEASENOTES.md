@@ -1,3 +1,15 @@
+## 9.1.0
+
+
+feature: add ``try_*`` allocation variants that return NULL instead of aborting
+
+* add ``mulle_try_malloc`,` ``mulle_try_calloc`,` ``mulle_try_allocarray`,` ``mulle_try_realloc`` and ``mulle_try_reallocarray`,` plus ``mulle_allocator_try_*`` counterparts, which return NULL on failure instead of invoking the terminal `fail` vector, for optional or best-effort allocations
+* clarify that the aborting allocation functions never return NULL, while ``try_`` variants only suppress `fail` on a failed allocation and leave argument validation (zero size, overflow) to the vector
+* update the README tip to recommend ``try_*`` for gracefully skippable buffers instead of calling stdlib `malloc`/`calloc`/`realloc` directly, and add a coverage badge
+
+* establish a `try_` interface so people who want to check if the allocation goes through can
+
+
 # 9.0.0
 
 
