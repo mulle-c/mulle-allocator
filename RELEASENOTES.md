@@ -1,6 +1,11 @@
 ## 9.1.0
 
 
+* In a parallel multi-phase craft, dependency lookup is now skipped during the header and compile phases, which previously aborted configure with `"MULLE__FOO__LIBRARY` was not found" for libraries that do not exist yet
+* Header-only (INTERFACE) libraries no longer expose compile/link targets, so callers bypass target personalization instead of failing with `target "" is not built by this project`
+
+
+
 feature: add ``try_*`` allocation variants that return NULL instead of aborting
 
 * add ``mulle_try_malloc`,` ``mulle_try_calloc`,` ``mulle_try_allocarray`,` ``mulle_try_realloc`` and ``mulle_try_reallocarray`,` plus ``mulle_allocator_try_*`` counterparts, which return NULL on failure instead of invoking the terminal `fail` vector, for optional or best-effort allocations
