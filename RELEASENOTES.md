@@ -1,6 +1,9 @@
 ## 9.1.0
 
 
+
+
+
 * In a parallel multi-phase craft, dependency lookup is now skipped during the header and compile phases, which previously aborted configure with `"MULLE__FOO__LIBRARY` was not found" for libraries that do not exist yet
 * Header-only (INTERFACE) libraries no longer expose compile/link targets, so callers bypass target personalization instead of failing with `target "" is not built by this project`
 
